@@ -16,5 +16,5 @@ default = ["link"]
 link = []
 
 [build-dependencies]
-bindgen = { version = "0.72", default-features = false }
-quest_build_helper = { git = "https://github.com/Fernthedev/quest-hook-rs.git", branch = "cordl-fixes", package = "quest_build_helper" }
+bindgen = { version = "0.72", default-features = false, features = ["runtime"] }
+quest_build_helper = { git = "https://github.com/QuestPackageManager/quest-hook-rs.git", branch = "master", package = "quest_build_helper" }

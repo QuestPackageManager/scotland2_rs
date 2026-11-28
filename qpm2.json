@@ -1,0 +1,42 @@
+{
+  "$schema": "https://raw.githubusercontent.com/QuestPackageManager/QPM.Package/refs/heads/main/qpm.schema.json",
+  "configVersion": "2.0.0",
+  "id": "scotland2_rs",
+  "version": "0.1.0",
+  "additionalData": {
+    "description": "",
+    "author": "",
+    "license": ""
+  },
+  "workspace": {
+    "scripts": {
+      "build": [
+        "cargo ndk -t arm64-v8a -o ./build build --release"
+      ],
+      "check": [
+        "cargo ndk -t arm64-v8a clippy --all-targets --all-features -- -D warnings"
+      ],
+      "fix": [
+        "cargo ndk -t arm64-v8a fix --allow-dirty --allow-staged"
+      ]
+    },
+    "ndk": "^27.2.12479018",
+    "toolchainOut": "toolchain.json",
+    "cmake": false
+  },
+  "qmod": {
+    "template": "mod.template.json",
+    "searchDirs": [],
+    "includeFiles": [],
+    "id": "scotland2_rs"
+  },
+  "dependencies": {
+    "scotland2": {
+      "versionRange": "^0.1.8",
+      "qmod": "required"
+    }
+  },
+  "devDependencies": {},
+  "dependenciesDirectory": "extern",
+  "sharedDirectory": "shared"
+}

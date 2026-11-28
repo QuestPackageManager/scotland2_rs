@@ -1,2 +1,2 @@
 
-#include "scotland2/shared/modloader.h"
+#include "scotland2/modloader.h"

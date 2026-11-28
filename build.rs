@@ -1,78 +1,57 @@
-use std::env;
-use std::path::PathBuf;
-
 use quest_build_helper::qpm;
-
-// without lib|.so prefix/suffix
-const SCOTLAND2_LIB_NAME: &str = "sl2.debug";
-
-const SCOTLAND2_PACKAGE_NAME: &str = "scotland2";
-const SCOTLAND2_HEADER: &str = "modloader.h";
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let manifest_path = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
+    println!("cargo:rerun-if-env-changed=SCOTLAND2_EXTERN_DIR");
+    println!("cargo:rerun-if-env-changed=CARGO_NDK_SYSROOT_PATH");
 
-    // run qpm restore
-    let qpm_out = qpm::restore(&manifest_path, true).expect("Failed to restore dependencies");
+    let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap());
+    let output = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("qpm");
+    fs::create_dir_all(&output)?;
+    let extern_dir = match env::var_os("SCOTLAND2_EXTERN_DIR") {
+        Some(path) => PathBuf::from(path),
+        None => qpm::restore(&manifest, true)?.join("extern"),
+    };
 
-    let headers_path = qpm_out.join("extern").join("includes");
-    let libs_path = qpm_out.join("extern").join("libs");
-
-    // let bin_path = libs_path.join(SCOTLAND2_LIB_NAME);
-    // assert!(bin_path.with_extension("so").exists(), "lib_path does not exist: {}", bin_path.display());
-
-    eprintln!(
-        "Generating bindings for scotland2 {}",
-        headers_path.display()
-    );
-    // The bindgen::Builder is the main entry point
-    // to bindgen, and lets you build up options for
-    // the resulting bindings.
-
-    // if std::env::var("RUST_BINDGEN").is_ok() {
+    let includes = extern_dir.join("includes");
+    let wrapper = manifest.join("wrapper.h");
     let mut builder = bindgen::Builder::default()
-        // The input header we would like to generate
-        // bindings for.
-        // .header(header_path.to_str().unwrap())
         .generate_cstr(true)
-        .clang_arg("-includestdint.h")
-        .clang_arg("-includestdbool.h")
-        .clang_arg("-includestddef.h")
-        .clang_arg(format!("-isystem{}", headers_path.display()))
-        .header(
-            manifest_path
-                .join("wrapper.h")
-                .to_string_lossy()
-                .to_string(),
-        )
-        // Tell cargo to invalidate the built crate whenever any of the
-        // included header files changed.
+        .clang_args([
+            "-include",
+            "stdint.h",
+            "-include",
+            "stdbool.h",
+            "-include",
+            "stddef.h",
+        ])
+        .clang_arg(format!("-isystem{}", includes.display()))
+        .header(wrapper.to_str().unwrap())
         .parse_callbacks(Box::new(bindgen::CargoCallbacks::new()));
 
-        // add this clang arg to stub jni.h on non-android targets
-    if !cfg!(target_os = "android") {
-        builder = builder.clang_arg("-isystem./");
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
+        if let Some(sysroot) = env::var_os("CARGO_NDK_SYSROOT_PATH") {
+            builder = builder.clang_arg(format!("--sysroot={}", Path::new(&sysroot).display()));
+        }
+    } else {
+        builder = builder.clang_arg(format!("-isystem{}", manifest.display()));
     }
 
-    let bindings = builder
-        // Finish the builder and generate the bindings.
-        .generate()
-        // Unwrap the Result and panic on failure.
-        .expect("Unable to generate bindings");
-
-    // Write the bindings to the $OUT_DIR/bindings.rs file.
-    bindings
-        .write_to_file(qpm_out.join("bindings.rs"))
-        .expect("Couldn't write bindings!");
-    // }
+    builder
+        .generate()?
+        .write_to_file(output.join("bindings.rs"))?;
 
     if cfg!(feature = "link") {
-        // Tell cargo to look for shared libraries in the specified directory
-        println!("cargo:rustc-link-search={}", libs_path.display());
-
-        // Tell cargo to tell rustc to link the system bzip2
-        // shared library.
-        println!("cargo:rustc-link-lib={SCOTLAND2_LIB_NAME}");
+        let libs = extern_dir.join("libs");
+        println!(
+            "cargo:rerun-if-changed={}",
+            libs.join("libsl2.so").display()
+        );
+        println!("cargo:rustc-link-search=native={}", libs.display());
+        println!("cargo:rustc-link-lib=dylib=sl2");
     }
     Ok(())
 }
