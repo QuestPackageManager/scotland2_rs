@@ -20,7 +20,6 @@
         "cargo ndk -t arm64-v8a fix --allow-dirty --allow-staged"
       ]
     },
-    "ndk": "^27.2.12479018",
     "toolchainOut": "toolchain.json",
     "cmake": false
   },
