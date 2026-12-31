@@ -5,15 +5,17 @@ use std::{
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    println!("cargo:rerun-if-env-changed=SCOTLAND2_EXTERN_DIR");
     println!("cargo:rerun-if-env-changed=CARGO_NDK_SYSROOT_PATH");
 
     let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap());
     let output = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("qpm");
     fs::create_dir_all(&output)?;
-    let extern_dir = match env::var_os("SCOTLAND2_EXTERN_DIR") {
-        Some(path) => PathBuf::from(path),
-        None => qpm::restore(&manifest, true)?.join("extern"),
+    // Linking uses the library this crate pins. Otherwise only the headers are
+    // needed, which can come from the consuming project's own restore.
+    let extern_dir = if cfg!(feature = "link") {
+        qpm::restore(&manifest, true)?.join("extern")
+    } else {
+        qpm::extern_dir(&manifest, "SCOTLAND2_EXTERN_DIR")?
     };
 
     let includes = extern_dir.join("includes");
